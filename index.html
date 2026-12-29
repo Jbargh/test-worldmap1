@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Block</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: #251d33; color: #f2e9da; font: 17px/1.5 system-ui, sans-serif; }
+canvas { display: block; outline: none; touch-action: none; user-select: none; -webkit-user-select: none; }
+#wait { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 24px; text-align: center; background: #251d33; }
+#bar { width: 220px; height: 14px; border: 4px solid #1d1626; background: #3a3050; }
+#fill { width: 0; height: 100%; background: #e0584a; }
+#said { max-width: 32em; margin: 0; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<div id="wait"><div id="bar"><div id="fill"></div></div><p id="said" role="status"></p></div>
+<script>
+window.keepRun = () => {};
+{
+	const plain = window.fetch.bind(window);
+	window.fetch = async (what, how) => {
+		const name = String(what && what.url ? what.url : what);
+		if (!/(^|\/)index\.wasm$/.test(name)) return plain(what, how);
+		const packed = await plain(name.replace(/index\.wasm$/, 'engine.bin'), how);
+		if (!packed.ok) return packed;
+		const bytes = packed.body.pipeThrough(new DecompressionStream('gzip'));
+		return new Response(bytes, { headers: { 'Content-Type': 'application/wasm' } });
+	};
+}
+</script>
+<script src="index.js"></script>
+<script>
+{
+	const wait = document.getElementById('wait');
+	const fill = document.getElementById('fill');
+	const said = document.getElementById('said');
+	const fail = (problem) => {
+		document.getElementById('bar').remove();
+		said.textContent = 'It did not start. ' + (problem && problem.message ? problem.message : problem);
+	};
+	try {
+		const engine = new Engine({"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":1027028,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4});
+		const missing = Engine.getMissingFeatures({ threads: false });
+		if (missing.length) {
+			fail('This browser is missing: ' + missing.join(', '));
+		} else {
+			engine.startGame({
+				onProgress: (done, all) => { if (all > 0) fill.style.width = 100 * done / all + '%'; },
+			}).then(() => wait.remove(), fail);
+		}
+	} catch (problem) {
+		fail(problem);
+	}
+}
+</script>
+</body>
+</html>
+
